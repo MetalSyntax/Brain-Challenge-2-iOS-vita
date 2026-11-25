@@ -1,100 +1,197 @@
-# iOS Mach-O Loader Boilerplate for PS Vita
+<h1 align="center">
+  <img src="extras/livearea/pic0.png" alt="Brain Challenge 2 PS Vita Banner" width="700"><br>
+  Brain Challenge 2 · PS Vita Port
+</h1>
 
-A reusable boilerplate and scaffolding framework for porting classic 32-bit iOS games (ARMv6 / ARMv7, 32-bit Mach-O `MH_EXECUTE`) to the PlayStation Vita.
-This is the iOS counterpart to [`soloader-boilerplate`](https://github.com/Rinnegatamante/soloader-boilerplate) (Android), based on the proven, battle-tested architecture developed in [`Inotia2-vita`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/Inotia2-vita).
+<p align="center">
+  <b>Native port of Brain Challenge 2: Think Again! (<!-- TODO: original developer -->) for PlayStation Vita and PlayStation TV.</b>
+</p>
 
----
+<p align="center">
+  <img src="https://img.shields.io/badge/Platform-PS%20Vita%20%7C%20PS%20TV-003791.svg?style=flat-square&logo=playstation" alt="Platform" />
+  <img src="https://img.shields.io/badge/Origin-iOS-000000.svg?style=flat-square&logo=apple" alt="Origin" />
+  <img src="https://img.shields.io/badge/Title%20ID-PSVBRC002-ff69b4.svg?style=flat-square" alt="Title ID" />
+  <img src="https://img.shields.io/badge/Engine-Irrlicht--derived%20C%2B%2B-brightgreen.svg?style=flat-square" alt="Engine" />
+  <img src="https://img.shields.io/badge/Renderer-vitaGL%20%28GLES%201.1%20%2F%202.0%29-orange.svg?style=flat-square" alt="Renderer" />
+  <img src="https://img.shields.io/badge/Status-Untested%20on%20console-lightgrey.svg?style=flat-square" alt="Status" />
+</p>
 
-## Loader Architecture
-
-| Component | File(s) | Role & Emulation Functionality |
-|---|---|---|
-| **Mach-O Loader** | [`source/macho.c`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/source/macho.c), [`source/macho.h`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/source/macho.h) | Custom static dyld and 32-bit Mach-O executable loader with fixed base address (`MACHO_SLIDE = 0x98000000`). Applies data segment rebases, resolves import tables (`__la_symbol_ptr`, `__nl_symbol_ptr`), and binds stubs for unhandled symbols. |
-| **Assembly Glue & Trampolines** | [`source/asm.S`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/source/asm.S) | `call_guest` and `call_guest6` (preserve `r9`). `ml_align_call` (bridges iOS 4-byte stack alignment to VitaSDK/newlib 8-byte AAPCS). `ml_unimpl_entry` (auto-logging unimplemented stub). |
-| **Darwin / POSIX Subsystem** | [`source/darwin.c`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/source/darwin.c), [`source/darwin.h`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/source/darwin.h) | Darwin libc, libgcc, pthreads, and sockets emulation. Thread-safe POSIX wrapper with `SceUID` tracking (prevents fatal crashes on `pthread_detach`). High-precision `mach_absolute_time()` mapped to `sceKernelGetProcessTimeWide()`. |
-| **Variadic Formatter** | [`source/darwin_printf.c`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/source/darwin_printf.c), [`source/darwin_printf.h`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/source/darwin_printf.h) | Printf engine tailored to Darwin's ARM ABI: reads 64-bit doubles and integers from unaligned word boundaries, with native support for Objective-C's `%@` specifier (`NSString*`). |
-| **Mini-runtime ObjC / UIKit** | [`source/objc.c`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/source/objc.c), [`source/objc.h`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/source/objc.h) | Fast selector-based dispatching with `objc_msgSend` and `objc_msgSend_stret`. Emulates `NSString`, `UIFont` (rendered using a FreeType glyph atlas), `NSBundle` (`resourcePath`), `NSCalendar`, `UIDevice`, and on-screen keyboard via `sceImeDialog`. |
-| **OpenGL ES Graphics Backend** | [`source/gles.c`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/source/gles.c), [`source/gles.h`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/source/gles.h), [`source/vitagl_no_splash.c`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/source/vitagl_no_splash.c) | GLES1 and GLES2 pipeline powered by vendored `vitaGL` compiled with `SOFTFP_ABI=1`. Virtual FBO supports display orientation rotation and aspect-ratio scaling (portrait/landscape to Vita's native 960x544). Converts `GL_FIXED` vertex arrays and disables blocking splashscreens. |
-| **CgBI PNG Decoder** | [`source/cgbi.c`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/source/cgbi.c), [`source/cgbi.h`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/source/cgbi.h) | Native decompressor and BGR-to-RGB byte-swap converter for Apple's proprietary CgBI-optimized PNG assets, allowing intact IPA bundles to load directly without offline conversion. |
-| **CoreAudio Backend** | [`source/coreaudio.c`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/source/coreaudio.c) | Emulates AudioUnit RemoteIO and AudioSession on a dedicated high-priority `sceAudioOut` audio thread. |
-| **Input Subsystem** | [`source/input.c`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/source/input.c), [`source/input.h`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/source/input.h) | Maps PS Vita physical buttons and front capacitive multitouch screen to iOS touch events (`UITouchPhaseBegan`, `Moved`, `Ended`). |
-| **Logging Subsystem** | [`source/log.c`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/source/log.c), [`source/log.h`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/source/log.h) | Rotating on-device file logger (`ux0:data/<slug>/logs/log_001.log` .. `log_999.log`) and live stdout streaming. |
-| **Game Patches & Glue** | [`source/patch.c`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/source/patch.c), [`source/patch.h`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/source/patch.h) | Dedicated hooks for game-specific memory patches, symbol redirection, and custom bypasses. |
-
----
-
-## Critical iOS on PS Vita ABI Rules
-
-1. **`r9` as a Scratch Register**:
-   - In Apple's Darwin ARMv6/v7 ABI, `r9` is an available scratch register (not callee-saved).
-   - In the standard ARM AAPCS (used by VitaSDK/newlib), `r9` is callee-saved or platform-reserved.
-   - **Rule**: The entire loader codebase MUST be compiled with `-ffixed-r9`, and any execution transfer into the game binary must transition through `call_guest` / `call_guest6` in [`source/asm.S`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/source/asm.S) to prevent register corruption.
-2. **SoftFP Calling Convention**:
-   - iOS 32-bit binaries pass single and double precision floats in integer registers (`r0..r3`).
-   - `vitaGL` MUST be compiled with `SOFTFP_ABI=1` so that internal calls and GXM commands (`sceGxmSetViewport`, etc.) maintain proper argument alignment.
-3. **4-Byte Stack Alignment**:
-   - 32-bit iOS code only enforces 4-byte stack alignment.
-   - VitaSDK newlib functions (especially `printf`, `malloc`, and math routines) expect an 8-byte aligned stack (AAPCS).
-   - All C callbacks invoked by the game binary enter through `ml_align_call` to re-align `sp` to an 8-byte boundary before calling newlib or vitaGL.
-4. **FairPlay DRM Decryption**:
-   - The Mach-O executable in the IPA must be completely decrypted (`cryptid = 0`).
-   - Binaries dumped directly from an encrypted app package will crash immediately with a Data Abort when loaded.
+<p align="center">
+  <a href="#-description">Description</a> •
+  <a href="#-features">Features</a> •
+  <a href="#-controls">Controls</a> •
+  <a href="#-installation">Installation</a> •
+  <a href="#-known-issues">Known Issues</a> •
+  <a href="#-building-from-source">Build</a> •
+  <a href="#-credits">Credits</a>
+</p>
 
 ---
 
-## Included Tools (`tools/`)
+## 📖 Description
 
-- [`tools/macho_prep.py`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/tools/macho_prep.py): Analyzes thin or fat Mach-O executables, verifies `cryptid == 0`, scans `__DATA` pointers against symbols, and generates `rebase.bin`.
-- [`tools/annotate.py`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/tools/annotate.py): Disassembles functions, resolving PIC calls, ObjC selectors, classes, and literal strings.
-- [`tools/cgbi_check.py`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/tools/cgbi_check.py): Verifies and extracts Apple CgBI-compressed PNG files.
-- [`tools/printf_check.py`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/tools/printf_check.py): Validates variadic string format specifiers and alignment.
-- [`tools/stage_data.sh`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/tools/stage_data.sh): Packages and organizes game assets into `ux0_data/<slug>/`.
-- [`tools/deploy_data.py`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/tools/deploy_data.py): Incremental FTP deployment directly to the PS Vita (VitaShell).
+**Brain Challenge 2: Think Again!** is a brain-training game. This port targets the iOS package
+`Brain Challenge 2 Think Again!_v.1.0.7.ipa` (version 1.0.7, MinimumOSVersion 2.2.1). The executable is `BrainChallenge2`,
+an armv6 Mach-O built mostly in Thumb-1 code. The game uses a 3D engine derived from Irrlicht, with Lua scripting through
+`lua_tinker` (`data/scripts`).
+
+The port does **not** use soloader or FalsoJNI. The decrypted Mach-O executable is loaded by the port's own Mach-O loader
+at `vmaddr + 0x98000000`. The Objective-C, UIKit, Foundation and OpenGL ES calls it makes are served by the iOS runtime
+shared with the other iOS ports, and rendering goes through [vitaGL](https://github.com/Rinnegatamante/vitaGL).
+
+### 🧩 Runtime components
+
+| Component | File(s) | Role |
+| :--- | :--- | :--- |
+| Mach-O loader | `source/macho.c`, `tools/ios_prep.py` | Maps segments, applies `rebase.bin` and `binds.bin`, resolves imports. |
+| Assembly glue | `source/asm.S` | `call_guest*` and `objc_msgSend*` trampolines. |
+| ObjC / Foundation / UIKit | `source/objc.c`, `source/foundation.c`, `source/uikit.c` | Runtime and framework shims. Boot path: `MainWindow.nib` to `BrainChallenge2AppDelegate`, 320x480 window with `EAGLView`. |
+| Graphics | `source/gles.c` | GLES1 / GLES2 pipeline on vitaGL. |
+| Audio | `source/openal.c`, `source/audio.c`, `source/coreaudio.c` | OpenAL for effects; AudioFile / AudioQueue over `.ogg` for music. |
+| Options menu | `source/options.c` | SELECT + START menu (rotation, screen filter, and related settings). |
+| Per-game files | `source/port_config.h`, `source/patch.c` | Port configuration and game-specific patches. |
 
 ---
 
-## LiveArea Assets (`extras/livearea/`)
+## 🎮 Status & Playability
 
-The repository stores all LiveArea presentation assets in [`extras/livearea/`](file:///Volumes/TOSHIBA%20EXT/PSVITA%20Develop/ios-loader-boilerplate/extras/livearea):
-- `icon0.png`: 128×128 application icon (official iOS wordmark on light gray `#E5E5EA`).
-- `pic0.png`: 960×544 splash screen ("iPhone OS" in Helvetica Neue typography on charcoal `#202020`).
-- `startup.png`: 280×158 LiveArea startup gate button.
-- `bg0.png`: 840×500 LiveArea background (faceted geometric low-poly mesh in Apple slate gray).
-- `template.xml`: Vita LiveArea layout definition.
+**Status: Untested on console**
 
-These files are automatically mapped directly into `sce_sys/` inside the output `.vpk` by `vita_create_vpk` in `CMakeLists.txt`.
+The port has been initialized and built offline (`build/brainchallenge2.vpk`), and the data is staged. The first console
+run has not been recorded yet.
+
+- [x] **Repository, tools and inventory**: `psvita-toolkit init --ipa` scaffold, decrypted executable (`cryptid 0`),
+  `rebase.bin` (63613 words) and `binds.bin` (5271 slots / 573 symbols) generated.
+- [x] **Import coverage**: every import resolves to an implementation, an auto-generated empty class, a synthesized
+  `NSString` constant, or a logged `unimpl` stub.
+- [x] **Build**: `psvita-toolkit build --preset debug` produces `build/brainchallenge2.vpk`.
+- [ ] **First console boot**: the log must reach `applicationDidFinishLaunching`.
+- [ ] **Graphics**: first frame, correct orientation and textures (PVRTC / CgBI PNG).
+- [ ] **Input**: touch, `controls.txt` calibration and accelerometer axis.
+- [ ] **Audio and video**: SFX and music audible and looping; intro videos skipped or played without hanging.
+- [ ] **Saves, language and stability**: saves persist across restarts, language picked from the Vita, 30-minute session.
 
 ---
 
-## Target Console Directory Layout (`ux0:data/<slug>/`)
+## ✨ Features
 
+| Feature | Status | Notes |
+| :--- | :---: | :--- |
+| Boots to gameplay | 🧪 | Runtime and build ready. No console boot recorded yet. |
+| Graphics / renderer | 🧪 | GLES1 / GLES2 on vitaGL. Orientation to be confirmed on console. |
+| Audio & music | 🧪 | OpenAL for SFX; AudioFile / AudioQueue for music. |
+| Video / cutscenes | ➖ | The binary does not import `MPMoviePlayerController`, so the port notes list no videos. |
+| Physical buttons | 🧪 | Mapped through `controls.txt`. Not verified on hardware. |
+| Analog sticks / camera | 🧪 | Accelerometer drives the left stick. Axis and sign to be checked on console. |
+| Touch screen | 🧪 | Touch events mapped to `touchesBegan/Moved/Ended`. |
+| Button remapping / port menu | 🧪 | SELECT + START options menu and `controls.txt`. Not verified on hardware. |
+| Save data | 🧪 | Saves go to `ux0:data/brainchallenge2/Documents`. Persistence to be confirmed. |
+| Native trophies | ❌ | Not implemented. |
+| Languages | 🧪 | Vita language selection planned; not verified. |
+| Performance | 🧪 | Not measured yet. |
+| Online / IAP / ads | ❌ | Gameloft Live and in-game store menus need network/UIKit support; avoid those entries. |
+| PS TV | 🧪 | Not tested yet. |
+
+Legend: `✅ Working (verified on console) · 🧪 Implemented, not yet verified on console · 🟡 Partial · ❌ Not working · ➖ Not applicable · ❔ Not documented yet`
+
+---
+
+## 🎯 Controls
+
+| Vita input | Action |
+| :--- | :--- |
+| Touch screen | Game interface (`touchesBegan`, `touchesMoved`, `touchesEnded`) |
+| Left Analog / device tilt | Accelerometer input mapped to the left stick (`UIAccelerometer`) |
+| Buttons | Set in `ux0:data/brainchallenge2/controls.txt` (edit over FTP) |
+| SELECT + START | Options menu: rotation, screen filter |
+
+---
+
+## 📋 Prerequisites
+
+1. A PS Vita or PS TV on Custom Firmware (**HENkaku** or **Enso**).
+2. [**kubridge**](https://github.com/TheOfficialFloW/kubridge/releases) installed as a kernel plugin (`ur0:tai/config.txt` under `*KERNEL`).
+3. `libshacccg.suprx` in `ur0:data/` (extract it with [**ShaRKBR33D**](https://github.com/Rinnegatamante/ShaRKBR33D/releases/latest)).
+4. A legally obtained copy of **Brain Challenge 2: Think Again! 1.0.7** for iOS (`.ipa`), decrypted to `cryptid 0`.
+   You provide this file yourself; it is not included in the repository.
+
+---
+
+## 📦 Installation
+
+1. Install `build/brainchallenge2.vpk` on your console with **VitaShell**.
+2. Stage the game data from your own IPA with `tools/stage_data.sh`, then upload it with `python3 -I tools/deploy_data.py`
+   (this copies `ux0_data/brainchallenge2/` to `ux0:data/brainchallenge2/`).
+3. Launch the game from the LiveArea.
+
+### Final file structure in `ux0:data/brainchallenge2/`
+
+```text
+ux0:data/brainchallenge2/
+├── game_app/        <- Decrypted app bundle from your own IPA (BrainChallenge2 + resources)
+├── rebase.bin       <- Rebase table generated by tools/ios_prep.py
+├── binds.bin        <- Import bind table generated by tools/ios_prep.py
+├── controls.txt     <- Button bindings (editable by hand)
+├── Documents/       <- Save data (created at runtime)
+└── logs/            <- Runtime logs (brainchallenge2_NNN.log)
 ```
-ux0:data/<slug>/
-  <AppName>.app/   Extracted iOS game bundle (.png, .caf, .fsb, plist assets)
-  rebase.bin       Rebase relocation table generated by tools/macho_prep.py
-  saves/           Game save directory (mapped to iOS Documents/ folder)
-  logs/            Runtime execution logs (log_001.log .. log_999.log)
-```
 
 ---
 
-## Quick Start & Port Initialization
+## 🐛 Known Issues
 
-Using `psvita-toolkit`:
+- **Not yet run on console**: boot, graphics, input, audio and saves are unverified.
+- **Thumb-1 code base**: this is the largest of the batch (1.19 M instructions). Literal-pool classification was validated
+  mainly on ARM binaries, so check the first crashes against `ux0_data/brainchallenge2/report.txt`.
+- **Network-dependent menus**: Gameloft Live (`GLLiveViewController`) and the in-game store (IGP) need network and UIKit
+  support. Avoid those menu entries.
+- **Orientation**: the drawable rotation is set to `1`, because `Info.plist` has no orientation key. Verify on console.
+- **Crash triage**: run `python3 -I tools/deploy_data.py --logs` to fetch the newest `logs/brainchallenge2_NNN.log` and the
+  `.psp2dmp` dump. A PC at or above `0x98000000` maps to `PC - 0x98000000` in the Mach-O (`otool -tV`). A data abort at an
+  address below `0x02000000` means a pointer was not rebased; look for it in `report.txt` (marked `DUDA`).
+
+---
+
+## 🔨 Building from Source
+
+### Prerequisites
+
+- [VitaSDK](https://vitasdk.org) (`$VITASDK`) with `kubridge`, `vitashark` and `pthread`.
+- CMake 3.14+ and Make.
+- Your own decrypted IPA, staged locally. It is never committed.
+
+### Build steps
+
 ```bash
-# Initialize a new iOS port directly from an IPA file:
-psvita-toolkit init-port --ipa /path/to/game.ipa
-
-# Validate LiveArea assets:
-psvita-toolkit livearea validate
-
-# Build vitaGL with SoftFP ABI support:
-cd vendor/vitaGL && ./build_vitagl.sh
-
-# Configure and compile the VPK:
-cmake -B build
+# Configure and compile the VPK (vitaGL is built automatically as an external project):
+cmake -S . -B build
 cmake --build build
 ```
+
+This produces `build/brainchallenge2.vpk`. Development builds use `psvita-toolkit build --preset debug`.
+
+---
+
+## 📁 Project Structure
+
+- `source/`: Mach-O loader, ObjC / UIKit / Foundation shims, graphics, audio, options menu and per-game patches.
+- `tools/`: `ios_prep.py`, `stage_data.sh`, `deploy_data.py`, `sync_runtime.sh`.
+- `vendor/vitaGL/`: vitaGL built with `SOFTFP_ABI=1`.
+- `extras/`: LiveArea assets.
+- `ux0_data/brainchallenge2/`: staged game data (not committed).
+- `decompiled/`, `docs/`: analysis dumps.
+- `PORTING_PLAN.md`: port plan and phase status.
+- `port_progress.md`: progress log.
+
+---
+
+## 📜 Disclaimer
+
+**Brain Challenge 2: Think Again!** is a trademark of its owner. The work presented in this repository is unofficial and is not
+produced, endorsed, or sanctioned by the trademark owner or any affiliated entities.
+
+This software does NOT contain original game code, binaries, copyrighted graphics, or game assets. The authors do not
+promote or condone piracy in any way. To play, you must provide your own legally obtained, decrypted copy of the iOS app package.
 
 ---
 
@@ -116,3 +213,21 @@ This project is **free** and will stay free. If you enjoy it, a tip from **$1** 
 - A say in which games I port next.
 
 > Game files are never distributed. You always need your own legally obtained copy of the game.
+
+---
+
+## 👥 Credits
+
+- **<!-- TODO: original developer of Brain Challenge 2 -->**: original game.
+- **MetalSyntax**: this port.
+- **TheFloW**: for `kubridge` and foundational techniques for loading executables on PS Vita.
+- **Rinnegatamante**: for [`vitaGL`](https://github.com/Rinnegatamante/vitaGL) and [`vitaShaRK`](https://github.com/Rinnegatamante/vitaShaRK).
+- **Bythos**: for the [`kubridge`](https://github.com/bythos14/kubridge) plugin.
+- Special thanks to the PS Vita homebrew and porting community.
+
+---
+
+## 📄 License
+
+This repository does not include a LICENSE file. <!-- TODO: add the license for the loader code and state it here. -->
+vitaGL (`vendor/vitaGL`) is licensed under LGPL-3.0. The game, its assets and its binaries are not distributed with this project.
