@@ -47,6 +47,29 @@ An unofficial, native **iOS-to-PS Vita wrapper port** of *Brain Challenge 2: Thi
 
 ---
 
+## 🎨 LiveArea
+
+<table>
+  <tr>
+    <th align="center">Icon (<code>icon0.png</code>)</th>
+    <th align="center">Startup (<code>startup.png</code>)</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="extras/livearea/icon0.png" alt="Brain Challenge 2 LiveArea Icon" width="128"></td>
+    <td align="center"><img src="extras/livearea/startup.png" alt="Brain Challenge 2 LiveArea Startup" width="280"></td>
+  </tr>
+  <tr>
+    <th align="center">Background (<code>bg0.png</code>)</th>
+    <th align="center">Banner (<code>pic0.png</code>)</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="extras/livearea/bg0.png" alt="Brain Challenge 2 LiveArea Background" width="420"></td>
+    <td align="center"><img src="extras/livearea/pic0.png" alt="Brain Challenge 2 LiveArea Banner" width="420"></td>
+  </tr>
+</table>
+
+---
+
 ## 🎮 Status & Playability
 
 **Status: Playable (beta v0.1)** — on physical PS Vita hardware, the game boots through `MainWindow.nib`, renders 2D menus and 3D Irrlicht scenes, handles profile creation and selection (including the PS Vita on-screen keyboard), and starts and plays multiple minigames via touch input. Background music (BGM) via `AudioQueue` is still unimplemented and `controls.txt` still carries template placeholder labels (see [Known Issues](#-known-issues)).
