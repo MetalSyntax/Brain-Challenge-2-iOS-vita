@@ -552,7 +552,9 @@ static void g_glColor4x(GLfixed r, GLfixed g, GLfixed b, GLfixed a) {
     color[0] = r, color[1] = g, color[2] = b, color[3] = a;
     glColor4x(r, g, b, a);
 }
+static GLfloat clamp01(GLfloat v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
 static void g_glColor4f(GLfloat r, GLfloat g, GLfloat b, GLfloat a) {
+    r = clamp01(r), g = clamp01(g), b = clamp01(b), a = clamp01(a);
     color[0] = r * 65536, color[1] = g * 65536, color[2] = b * 65536, color[3] = a * 65536;
     glColor4f(r, g, b, a);
 }

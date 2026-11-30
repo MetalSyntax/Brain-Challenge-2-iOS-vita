@@ -5,9 +5,11 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "foundation.h"
 #include "imports.h"
 #include "log.h"
 #include "macho.h"
+#include "options.h"
 #include "patch.h"
 
 // Game-specific import tables for the port being developed.
@@ -18,11 +20,19 @@ const import_entry patch_imports[] = {
 };
 const int patch_imports_count = sizeof(patch_imports) / sizeof(patch_imports[0]);
 
+static int last_fps = -1;
+
+static void apply_fps_patch(void) {
+    ns_timer_set_draw_interval(options_fps_interval());
+    last_fps = opt_fps;
+}
+
 void patch_init(void) {
     l_info("Initializing game-specific patches...");
-    // Place macho_hook(...) calls here to redirect internal guest functions
+    apply_fps_patch();
 }
 
 void patch_frame(void) {
-    // Per-frame logic if required by target engine
+    if (opt_fps != last_fps)
+        apply_fps_patch();
 }

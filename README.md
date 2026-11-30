@@ -4,20 +4,21 @@
 </h1>
 
 <p align="center">
-  <b>Native port of Brain Challenge 2: Think Again! (<!-- TODO: original developer -->) for PlayStation Vita and PlayStation TV.</b>
+  <b>Native port of Brain Challenge 2: Think Again! (Gameloft) for PlayStation Vita and PlayStation TV.</b>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-PS%20Vita%20%7C%20PS%20TV-003791.svg?style=flat-square&logo=playstation" alt="Platform" />
   <img src="https://img.shields.io/badge/Origin-iOS-000000.svg?style=flat-square&logo=apple" alt="Origin" />
   <img src="https://img.shields.io/badge/Title%20ID-PSVBRC002-ff69b4.svg?style=flat-square" alt="Title ID" />
-  <img src="https://img.shields.io/badge/Engine-Irrlicht--derived%20C%2B%2B-brightgreen.svg?style=flat-square" alt="Engine" />
-  <img src="https://img.shields.io/badge/Renderer-vitaGL%20%28GLES%201.1%20%2F%202.0%29-orange.svg?style=flat-square" alt="Renderer" />
-  <img src="https://img.shields.io/badge/Status-Untested%20on%20console-lightgrey.svg?style=flat-square" alt="Status" />
+  <img src="https://img.shields.io/badge/Engine-Irrlicht%201.4.2%20%2B%20Lua-brightgreen.svg?style=flat-square" alt="Engine" />
+  <img src="https://img.shields.io/badge/Renderer-vitaGL%20%28GLES%201.1%29-orange.svg?style=flat-square" alt="Renderer" />
+  <img src="https://img.shields.io/badge/Status-Playable%20%28beta%20v0.1%29-yellow.svg?style=flat-square" alt="Status" />
 </p>
 
 <p align="center">
   <a href="#-description">Description</a> •
+  <a href="#-status--playability">Status &amp; Playability</a> •
   <a href="#-features">Features</a> •
   <a href="#-controls">Controls</a> •
   <a href="#-installation">Installation</a> •
@@ -30,46 +31,35 @@
 
 ## 📖 Description
 
-**Brain Challenge 2: Think Again!** is a brain-training game. This port targets the iOS package
-`Brain Challenge 2 Think Again!_v.1.0.7.ipa` (version 1.0.7, MinimumOSVersion 2.2.1). The executable is `BrainChallenge2`,
-an armv6 Mach-O built mostly in Thumb-1 code. The game uses a 3D engine derived from Irrlicht, with Lua scripting through
-`lua_tinker` (`data/scripts`).
-
-The port does **not** use soloader or FalsoJNI. The decrypted Mach-O executable is loaded by the port's own Mach-O loader
-at `vmaddr + 0x98000000`. The Objective-C, UIKit, Foundation and OpenGL ES calls it makes are served by the iOS runtime
-shared with the other iOS ports, and rendering goes through [vitaGL](https://github.com/Rinnegatamante/vitaGL).
+An unofficial, native **iOS-to-PS Vita wrapper port** of *Brain Challenge 2: Think Again!* (iOS v1.0.7, originally developed by **Gameloft**). There is no Android `.so` and no JNI here: this port ships its own **Mach-O loader** and **Objective-C runtime** that map the decrypted armv6/Thumb-1 iOS executable (`BrainChallenge2`, from the 1.0.7 IPA) into PS Vita RAM and replace the Apple frameworks it uses (Foundation, UIKit, OpenGL ES, OpenAL, CoreAudio/AudioToolbox) with native implementations on top of **vitaGL**, **OpenAL** and the Vita system libraries. The game runs on Gameloft's **Irrlicht 1.4.2**-derived 3D engine with Lua scripting (`lua_tinker`).
 
 ### 🧩 Runtime components
 
 | Component | File(s) | Role |
 | :--- | :--- | :--- |
-| Mach-O loader | `source/macho.c`, `tools/ios_prep.py` | Maps segments, applies `rebase.bin` and `binds.bin`, resolves imports. |
+| Mach-O loader | `source/macho.c`, `tools/ios_prep.py` | Maps segments (`0x98001000`), applies `rebase.bin` and `binds.bin`, resolves imports. |
 | Assembly glue | `source/asm.S` | `call_guest*` and `objc_msgSend*` trampolines. |
-| ObjC / Foundation / UIKit | `source/objc.c`, `source/foundation.c`, `source/uikit.c` | Runtime and framework shims. Boot path: `MainWindow.nib` to `BrainChallenge2AppDelegate`, 320x480 window with `EAGLView`. |
-| Graphics | `source/gles.c` | GLES1 / GLES2 pipeline on vitaGL. |
-| Audio | `source/openal.c`, `source/audio.c`, `source/coreaudio.c` | OpenAL for effects; AudioFile / AudioQueue over `.ogg` for music. |
-| Options menu | `source/options.c` | SELECT + START menu (rotation, screen filter, and related settings). |
-| Per-game files | `source/port_config.h`, `source/patch.c` | Port configuration and game-specific patches. |
+| ObjC / Foundation / UIKit | `source/objc.c`, `source/foundation.c`, `source/uikit.c` | Runtime and framework shims. Boot path: `MainWindow.nib` → `BrainChallenge2AppDelegate`, 320×480 window with `EAGLView`. |
+| Graphics | `source/gles.c` | OpenGL ES 1.1 pipeline on vitaGL (`SOFTFP_ABI=1`). |
+| Audio | `source/openal.c`, `source/audio.c`, `source/coreaudio.c` | OpenAL for `.wav` SFX and voice prompts; AudioFile/AudioQueue for music (BGM currently unimplemented). |
+| Options menu | `source/options.c` | Select + Start overlay (screen size, filter, MSAA, rotation, FPS, iPhone profile). |
+| Per-game config & patches | `source/port_config.h`, `source/patch.c` | Port configuration (`PORT_SLUG`, `PORT_ROTATION`, `PORT_ACCEL_FROM_STICK`) and frame-rate interval patches. |
 
 ---
 
 ## 🎮 Status & Playability
 
-**Status: Untested on console**
+**Status: Playable (beta v0.1)** — on physical PS Vita hardware, the game boots through `MainWindow.nib`, renders 2D menus and 3D Irrlicht scenes, handles profile creation and selection (including the PS Vita on-screen keyboard), and starts and plays multiple minigames via touch input. Background music (BGM) via `AudioQueue` is still unimplemented and `controls.txt` still carries template placeholder labels (see [Known Issues](#-known-issues)).
 
-The port has been initialized and built offline (`build/brainchallenge2.vpk`), and the data is staged. The first console
-run has not been recorded yet.
-
-- [x] **Repository, tools and inventory**: `psvita-toolkit init --ipa` scaffold, decrypted executable (`cryptid 0`),
-  `rebase.bin` (63613 words) and `binds.bin` (5271 slots / 573 symbols) generated.
-- [x] **Import coverage**: every import resolves to an implementation, an auto-generated empty class, a synthesized
-  `NSString` constant, or a logged `unimpl` stub.
-- [x] **Build**: `psvita-toolkit build --preset debug` produces `build/brainchallenge2.vpk`.
-- [ ] **First console boot**: the log must reach `applicationDidFinishLaunching`.
-- [ ] **Graphics**: first frame, correct orientation and textures (PVRTC / CgBI PNG).
-- [ ] **Input**: touch, `controls.txt` calibration and accelerometer axis.
-- [ ] **Audio and video**: SFX and music audible and looping; intro videos skipped or played without hanging.
-- [ ] **Saves, language and stability**: saves persist across restarts, language picked from the Vita, 30-minute session.
+- [x] **Mach-O loader & ObjC runtime**: maps `BrainChallenge2` at `0x98001000` (`0x00001000`–`0x004B2000`, entry `0x00010E78`) with `63,967` rebase words, `5,271` import slots (`2` unimplemented imports), `82` CFStrings, `19` game ObjC classes (`109` total), and `343` initializers. *Verified on console.*
+- [x] **Graphics**: OpenGL ES 1.1 → **vitaGL** (`SOFTFP_ABI=1`). Draws a `320×480` framebuffer rotated to landscape on the `960×544` Vita screen; `9,384` frames and `559,448` draw calls rendered in a single console session across menus, 3D coach/background scenes, and minigames. *Verified on console.*
+- [x] **Menus, profiles & minigames**: profile creation/selection (with `SceIme` OSK input) and multiple minigames (`pushover`, `mathlogic`, `stressbus`, `animalcounter`, `triangles`, `numberhunter`) start and run. *Verified on console.*
+- [x] **Touch screen**: front touchscreen input (`touchesBegan` / `Moved` / `Ended`) drives all menus and minigames. *Verified on console.*
+- [x] **Sound effects & voice**: OpenAL decodes and plays `.wav` SFX and female countdown/feedback voice clips (`22050 Hz` mono). *Verified on console.*
+- [x] **Saves**: progress is written to `ux0:data/brainchallenge2/Documents/save.bc`. *Verified on console.*
+- [x] **Performance**: runs at roughly `20–28.5 FPS` during gameplay in debug console logs (`25–27 FPS` typical inside minigames). *Verified on console.*
+- [ ] **Background music (BGM)**: `.m4a` tracks are converted to `.ogg` and opened by `AudioFile` (`44100 Hz` stereo), but `_AudioQueueStart` and `_AudioQueueStop` are unimplemented in the console-tested build, so music does not play.
+- [ ] **Physical button bindings & accelerometer**: `UIAccelerometer` is wired to the left stick and `controls.txt` maps 6 buttons, but `controls.txt` still contains template placeholder labels and physical controls have not been calibrated or verified on console.
 
 ---
 
@@ -77,78 +67,97 @@ run has not been recorded yet.
 
 | Feature | Status | Notes |
 | :--- | :---: | :--- |
-| Boots to gameplay | 🧪 | Runtime and build ready. No console boot recorded yet. |
-| Graphics / renderer | 🧪 | GLES1 / GLES2 on vitaGL. Orientation to be confirmed on console. |
-| Audio & music | 🧪 | OpenAL for SFX; AudioFile / AudioQueue for music. |
-| Video / cutscenes | ➖ | The binary does not import `MPMoviePlayerController`, so the port notes list no videos. |
-| Physical buttons | 🧪 | Mapped through `controls.txt`. Not verified on hardware. |
-| Analog sticks / camera | 🧪 | Accelerometer drives the left stick. Axis and sign to be checked on console. |
-| Touch screen | 🧪 | Touch events mapped to `touchesBegan/Moved/Ended`. |
-| Button remapping / port menu | 🧪 | SELECT + START options menu and `controls.txt`. Not verified on hardware. |
-| Save data | 🧪 | Saves go to `ux0:data/brainchallenge2/Documents`. Persistence to be confirmed. |
-| Native trophies | ❌ | Not implemented. |
-| Languages | 🧪 | Vita language selection planned; not verified. |
-| Performance | 🧪 | Not measured yet. |
-| Online / IAP / ads | ❌ | Gameloft Live and in-game store menus need network/UIKit support; avoid those entries. |
-| PS TV | 🧪 | Not tested yet. |
+| Boots to gameplay | ✅ | Title screen, menus, profile creation/selection, and multiple minigames verified on hardware |
+| Graphics / renderer | ✅ | vitaGL (GLES 1.1) with Irrlicht 1.4.2; `320×480` rotated to landscape on `960×544` |
+| Sound effects & voice | ✅ | `.wav` SFX and voice clips via OpenAL verified on hardware |
+| Background music | ❌ | `AudioFile` opens `.ogg` tracks, but `_AudioQueueStart` / `_AudioQueueStop` are unimplemented in v0.1 |
+| Video / cutscenes | ➖ | Executable does not import `MPMoviePlayerController` |
+| Touch screen | ✅ | Front touchscreen drives menus and minigames |
+| Physical buttons | ❌ | `controls.txt` still has placeholder racing-template bindings (`Gas`, `Brake`, `Nitro`, `Pause`) |
+| Analog sticks / accelerometer | 🧪 | `UIAccelerometer` mapped to the left analog stick (`PORT_ACCEL_FROM_STICK=1`); not verified on console |
+| Port options menu | 🧪 | Select + Start opens video/options panel (`source/options.c`); not verified in the console log |
+| Save data | ✅ | Saves to `ux0:data/brainchallenge2/Documents/save.bc` verified on console |
+| Native trophies | ➖ | Not implemented |
+| Languages | ✅ | System language detection (`es` observed in log) and multi-language assets load on console |
+| Performance | ✅ | ~20–28.5 FPS (`25–27 FPS` typical in minigames) measured on hardware |
+| Online / IAP / iPod picker | ❌ | Gameloft Live (`GLLiveViewController`), IGP (`IGPInfoSender`), and `MPMediaQuery` iPod music picker are unsupported |
+| PS TV | 🧪 | Listed in the platform badge; no separate PS TV test recorded |
 
-Legend: `✅ Working (verified on console) · 🧪 Implemented, not yet verified on console · 🟡 Partial · ❌ Not working · ➖ Not applicable · ❔ Not documented yet`
+Legend: `✅ Working (verified on console) · 🧪 Implemented, not yet verified on console · 🟡 Partial · ❌ Not working · ➖ Not applicable`
 
 ---
 
 ## 🎯 Controls
 
-| Vita input | Action |
-| :--- | :--- |
-| Touch screen | Game interface (`touchesBegan`, `touchesMoved`, `touchesEnded`) |
-| Left Analog / device tilt | Accelerometer input mapped to the left stick (`UIAccelerometer`) |
-| Buttons | Set in `ux0:data/brainchallenge2/controls.txt` (edit over FTP) |
-| SELECT + START | Options menu: rotation, screen filter |
+Brain Challenge 2 is played primarily with the **front touchscreen** on PS Vita. Physical button bindings in `ux0:data/brainchallenge2/controls.txt` still ship with placeholder entries from the shared template and are not calibrated for this game yet.
+
+| Input | Action | Status |
+| :---: | :--- | :---: |
+| **Front Touchscreen** | Menus, profile entry, and minigame gameplay | ✅ Working |
+| **Left Analog Stick** | `UIAccelerometer` tilt emulation (`PORT_ACCEL_FROM_STICK=1`) | 🧪 Not confirmed |
+| **Physical Buttons (`controls.txt`)** | Template placeholders (`Gas`, `Brake`, `Nitro`, `Pause`) | ❌ Needs remapping |
+| **Select + Start** | Port options menu (see below) | 🧪 Not confirmed |
+
+> [!TIP]
+> You can edit `ux0:data/brainchallenge2/controls.txt` over FTP (480×320 logical landscape coordinates) without recompiling if you want to bind physical buttons to specific screen regions.
+
+### Options menu (Select + Start)
+
+Hold **Select + Start** in game to open the options overlay at the bottom of the screen. **Up/Down** selects a row, **Left/Right** or **Cross** changes the value, and **Circle** or **Start** saves to `ux0:data/brainchallenge2/options.txt` and closes.
+
+| Row | Values | Notes |
+| :--- | :--- | :--- |
+| **Screen size** | ORIGINAL ASPECT · FULL SCREEN | Default: original aspect (side bars). Full screen stretches to `960×544`. |
+| **Screen filter** | BILINEAR (SMOOTH) · SHARP BILINEAR | Default: sharp bilinear (`320×480 x2`). |
+| **Anti-aliasing (MSAA)** | OFF · 2X · 4X | Default: `OFF`. Applies after restarting the game. |
+| **Rotation** | NONE · LANDSCAPE RIGHT · LANDSCAPE LEFT | Configured default: `LANDSCAPE LEFT` (`PORT_ROTATION=2`; console log 003 used `1`). |
+| **Frame rate** | ORIGINAL (20 FPS) · 30 FPS · 60 FPS | Adjusts the `drawView` timer interval. |
+| **iPhone profile** | IPHONE 2G · IPHONE 3G · IPOD TOUCH 2G · IPHONE 3GS · IPOD TOUCH 3G | Default: `iPhone2,1` (iPhone 3GS). Applies after restart. |
 
 ---
 
 ## 📋 Prerequisites
 
-1. A PS Vita or PS TV on Custom Firmware (**HENkaku** or **Enso**).
-2. [**kubridge**](https://github.com/TheOfficialFloW/kubridge/releases) installed as a kernel plugin (`ur0:tai/config.txt` under `*KERNEL`).
-3. `libshacccg.suprx` in `ur0:data/` (extract it with [**ShaRKBR33D**](https://github.com/Rinnegatamante/ShaRKBR33D/releases/latest)).
-4. A legally obtained copy of **Brain Challenge 2: Think Again! 1.0.7** for iOS (`.ipa`), decrypted to `cryptid 0`.
-   You provide this file yourself; it is not included in the repository.
+1. **CFW & Plugins**: PS Vita or PS TV on Custom Firmware (**Enso 3.60 / 3.65** recommended) with [`kubridge`](https://github.com/bythos14/kubridge) under `*KERNEL` in `ur0:tai/config.txt`:
+   ```ini
+   *KERNEL
+   ur0:tai/kubridge.skprx
+   ```
+2. **Shader Compiler**: `libshacccg.suprx` must be in `ur0:data/` (extract it with [**ShaRKBR33D**](https://github.com/Rinnegatamante/ShaRKBR33D/releases/latest)).
+3. **Game Files**: a legally obtained, decrypted **Brain Challenge 2: Think Again! v1.0.7** iOS `.ipa` (`Brain Challenge 2 Think Again!_v.1.0.7.ipa`, FairPlay `cryptid 0`). Open it as a ZIP, extract `Payload/BrainChallenge2.app/`, and run `tools/stage_data.sh` on a PC (see [Building from Source](#-building-from-source)) to generate `rebase.bin`, `binds.bin`, `nib.txt`, and `.ogg` music files.
 
 ---
 
 ## 📦 Installation
 
-1. Install `build/brainchallenge2.vpk` on your console with **VitaShell**.
-2. Stage the game data from your own IPA with `tools/stage_data.sh`, then upload it with `python3 -I tools/deploy_data.py`
-   (this copies `ux0_data/brainchallenge2/` to `ux0:data/brainchallenge2/`).
-3. Launch the game from the LiveArea.
+1. **Copy to the Vita** (`ux0:data/brainchallenge2/`):
+   ```text
+   ux0:data/brainchallenge2/
+     game_app/      the contents of Payload/BrainChallenge2.app/ (BrainChallenge2 executable and data)
+     rebase.bin     rebase table generated from the executable (63,967 words)
+     binds.bin      import table generated from the executable (5,271 slots)
+     nib.txt        precompiled MainWindow.nib (generated by stage_data.sh)
+     nibs/          precompiled view-controller nibs (generated by stage_data.sh)
+     controls.txt   button -> touch mapping (template defaults; editable without recompiling)
+     options.txt    created automatically by the options menu
+     Documents/     created automatically — your save games (save.bc)
+     logs/          created automatically — brainchallenge2_NNN.log, one per run
+   ```
+2. **Install VPK**: install `brainchallenge2.vpk` (Title ID `PSVBRC002`) with **VitaShell**.
 
-### Final file structure in `ux0:data/brainchallenge2/`
+### ⚙️ Options
 
-```text
-ux0:data/brainchallenge2/
-├── game_app/        <- Decrypted app bundle from your own IPA (BrainChallenge2 + resources)
-├── rebase.bin       <- Rebase table generated by tools/ios_prep.py
-├── binds.bin        <- Import bind table generated by tools/ios_prep.py
-├── controls.txt     <- Button bindings (editable by hand)
-├── Documents/       <- Save data (created at runtime)
-└── logs/            <- Runtime logs (brainchallenge2_NNN.log)
-```
+Settings are saved to `ux0:data/brainchallenge2/options.txt` by the Select + Start menu. The file can also be edited manually over FTP (`filter=bilinear|sharp`, `msaa=0|2|4`, `rotation=0|1|2`, `stretch=0|1`, `fps=original|30|60`, `device=iPhone2,1`).
 
 ---
 
 ## 🐛 Known Issues
 
-- **Not yet run on console**: boot, graphics, input, audio and saves are unverified.
-- **Thumb-1 code base**: this is the largest of the batch (1.19 M instructions). Literal-pool classification was validated
-  mainly on ARM binaries, so check the first crashes against `ux0_data/brainchallenge2/report.txt`.
-- **Network-dependent menus**: Gameloft Live (`GLLiveViewController`) and the in-game store (IGP) need network and UIKit
-  support. Avoid those menu entries.
-- **Orientation**: the drawable rotation is set to `1`, because `Info.plist` has no orientation key. Verify on console.
-- **Crash triage**: run `python3 -I tools/deploy_data.py --logs` to fetch the newest `logs/brainchallenge2_NNN.log` and the
-  `.psp2dmp` dump. A PC at or above `0x98000000` maps to `PC - 0x98000000` in the Mach-O (`otool -tV`). A data abort at an
-  address below `0x02000000` means a pointer was not rebased; look for it in `report.txt` (marked `DUDA`).
+- **Background music (BGM) does not play**: music tracks are converted to `.ogg` and opened via `AudioFile`, but `_AudioQueueStart` and `_AudioQueueStop` are unimplemented in v0.1 (`E unimpl: _AudioQueueStart` / `_AudioQueueStop` in `logs/brainchallenge2_003.log`). SFX and voice clips via OpenAL work normally.
+- **Template `controls.txt` labels**: `ux0_data/brainchallenge2/controls.txt` still contains placeholder racing labels (`Gas (right pedal)`, `Brake (left pedal)`, `Nitro`, `Pause`). Use the front touchscreen to play.
+- **Orientation**: `Info.plist` specifies no orientation; console run `brainchallenge2_003.log` ran with `rotation=1` (upside down on Vita). `PORT_ROTATION` in `source/port_config.h` has been updated to `2` (landscape left) and can also be switched at runtime via Select + Start.
+- **Unimplemented iOS stubs**: the iPod custom music picker (`MPMediaQuery` / `MPMediaItemCollection` / `MPMediaPropertyPredicate`), `UILabel` styling methods, and `NSDateFormatter` return empty stubs; avoid Gameloft Live (`GLLiveViewController`) and the in-game catalog (`IGPInfoSender`), which attempt unsupported network calls.
+- **Logs & crash dumps**: runtime logs are written to `ux0:data/brainchallenge2/logs/brainchallenge2_NNN.log`. System crash dumps (`.psp2dmp`) are written by the PS Vita to `ux0:data/` (not inside the game folder).
 
 ---
 
@@ -156,42 +165,56 @@ ux0:data/brainchallenge2/
 
 ### Prerequisites
 
-- [VitaSDK](https://vitasdk.org) (`$VITASDK`) with `kubridge`, `vitashark` and `pthread`.
-- CMake 3.14+ and Make.
-- Your own decrypted IPA, staged locally. It is never committed.
+- [VitaSDK](https://vitasdk.org/) (`$VITASDK`, softfp) with `vitashark`, `openal`, `vorbis`/`ogg`, `freetype`, `libpng`, `zlib`, `bzip2`, `mathneon`, and `kubridge`. `vitaGL` is vendored in `vendor/vitaGL/` and built automatically with `SOFTFP_ABI=1`.
+- CMake 3.14+, Make, Python 3 (for `tools/`), and `ffmpeg` (for converting `.m4a`/`.mp3`/`.caf` audio to `.ogg`).
+- Your own decrypted `Payload/BrainChallenge2.app` folder, linked as `game_app` in the repository root (never committed).
 
-### Build steps
+### Compilation Commands
 
 ```bash
-# Configure and compile the VPK (vitaGL is built automatically as an external project):
+git clone https://github.com/MetalSyntax/Brain-Challenge-2-iOS-vita.git
+cd Brain-Challenge-2-iOS-vita
+ln -s /path/to/Payload/BrainChallenge2.app game_app
+
+# Stage console data into ux0_data/brainchallenge2/
+# (copies the bundle, generates rebase.bin / binds.bin / nib.txt, converts music to .ogg)
+tools/stage_data.sh
+
+# Build eboot.bin / brainchallenge2.vpk
+export VITASDK=$HOME/vitasdk
 cmake -S . -B build
 cmake --build build
 ```
 
-This produces `build/brainchallenge2.vpk`. Development builds use `psvita-toolkit build --preset debug`.
+This produces `build/brainchallenge2.vpk`.
+
+### Deploy & Debug (over VitaShell FTP)
+
+```bash
+python3 -I tools/deploy_data.py          # upload ux0_data/brainchallenge2/ to ux0:data/brainchallenge2/
+python3 -I tools/deploy_data.py --logs   # fetch logs and .psp2dmp crash dumps into ./logs/
+```
+
+A crash PC at or above `0x98000000` minus `0x98000000` is the Mach-O offset in `BrainChallenge2` (`otool -tV` or `python3 -I tools/annotate.py`). A data abort below `0x02000000` indicates a missing rebase (check `ux0_data/brainchallenge2/report.txt`). Architecture and progress notes: [`PORTING_PLAN.md`](PORTING_PLAN.md) and [`port_progress.md`](port_progress.md).
 
 ---
 
 ## 📁 Project Structure
 
-- `source/`: Mach-O loader, ObjC / UIKit / Foundation shims, graphics, audio, options menu and per-game patches.
-- `tools/`: `ios_prep.py`, `stage_data.sh`, `deploy_data.py`, `sync_runtime.sh`.
-- `vendor/vitaGL/`: vitaGL built with `SOFTFP_ABI=1`.
-- `extras/`: LiveArea assets.
-- `ux0_data/brainchallenge2/`: staged game data (not committed).
-- `decompiled/`, `docs/`: analysis dumps.
-- `PORTING_PLAN.md`: port plan and phase status.
-- `port_progress.md`: progress log.
+- `source/`: Mach-O loader, Objective-C / UIKit / Foundation shims, vitaGL renderer, OpenAL / AudioFile layer, options menu, input, and per-game configuration (`port_config.h`, `patch.c`).
+- `tools/`: `stage_data.sh`, `ios_prep.py` (rebase and binds tables), `nib_prep.py`, `deploy_data.py` (FTP upload / log fetch), `annotate.py`, `sync_runtime.sh`.
+- `vendor/vitaGL/`: vendored vitaGL built with `SOFTFP_ABI=1`.
+- `extras/livearea/`: LiveArea assets (`icon0.png`, `pic0.png`, `bg0.png`, `startup.png`, `template.xml`).
+- `PORTING_PLAN.md`: Port architecture and phase checklist.
+- `port_progress.md`: Progress log.
 
 ---
 
 ## 📜 Disclaimer
 
-**Brain Challenge 2: Think Again!** is a trademark of its owner. The work presented in this repository is unofficial and is not
-produced, endorsed, or sanctioned by the trademark owner or any affiliated entities.
+**Brain Challenge 2: Think Again!** is a registered trademark of **Gameloft**. The work presented in this repository is unofficial and is not produced, endorsed, or sanctioned by Gameloft or any affiliated entities.
 
-This software does NOT contain original game code, binaries, copyrighted graphics, or game assets. The authors do not
-promote or condone piracy in any way. To play, you must provide your own legally obtained, decrypted copy of the iOS app package.
+This software does NOT contain original game code, binaries, copyrighted graphics, or game assets. The authors do not promote or condone piracy in any way. To play, you must provide your own legally obtained, **decrypted** copy of the iOS `.ipa`.
 
 ---
 
@@ -218,16 +241,16 @@ This project is **free** and will stay free. If you enjoy it, a tip from **$1** 
 
 ## 👥 Credits
 
-- **<!-- TODO: original developer of Brain Challenge 2 -->**: original game.
-- **MetalSyntax**: this port.
-- **TheFloW**: for `kubridge` and foundational techniques for loading executables on PS Vita.
-- **Rinnegatamante**: for [`vitaGL`](https://github.com/Rinnegatamante/vitaGL) and [`vitaShaRK`](https://github.com/Rinnegatamante/vitaShaRK).
-- **Bythos**: for the [`kubridge`](https://github.com/bythos14/kubridge) plugin.
+- **Brain Challenge 2: Think Again!** is intellectual property of **Gameloft**.
+- **MetalSyntax**: PS Vita port.
+- **vitaGL** graphics library by [Rinnegatamante](https://github.com/Rinnegatamante/vitaGL).
+- **kubridge** plugin by [Bythos](https://github.com/bythos14/kubridge) (originally by TheFloW).
+- **OpenAL**, **libvorbis**, **libogg**, **FreeType**, **libpng**, and **zlib** projects.
+- The **iOS Mach-O loader** and shared iOS runtime build on [`ios-loader-boilerplate`](https://github.com/MetalSyntax/ios-loader-boilerplate) and sibling iOS ports ([`PES-2011-iOS-vita`](https://github.com/MetalSyntax/PES-2011-iOS-vita), [`HAWX-vita`](https://github.com/MetalSyntax/HAWX-vita), [`Ferrari-GT-Evolution-vita`](https://github.com/MetalSyntax/Ferrari-GT-Evolution-vita)).
 - Special thanks to the PS Vita homebrew and porting community.
 
 ---
 
 ## 📄 License
 
-This repository does not include a LICENSE file. <!-- TODO: add the license for the loader code and state it here. -->
-vitaGL (`vendor/vitaGL`) is licensed under LGPL-3.0. The game, its assets and its binaries are not distributed with this project.
+No `LICENSE` file is currently present in the root of this repository for the loader code. `vitaGL` (`vendor/vitaGL`) is licensed under **LGPL-3.0**. The game, its assets, and its original executable are not distributed with this project.

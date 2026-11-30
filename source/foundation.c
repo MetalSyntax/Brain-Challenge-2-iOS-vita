@@ -322,9 +322,14 @@ static int s_characterAtIndex(id self, SEL _c, int i) {
     return *p ? utf8_next(&p) : 0;
 }
 static void s_getCharacters(id self, SEL _c, uint16_t *out, int loc, int len) {
+    if (!out)
+        return;
     const unsigned char *p = (const unsigned char *)utf8_at(ns_cstr(self), loc);
     for (int i = 0; i < len && *p; i++)
         out[i] = utf8_next(&p);
+}
+static void s_getCharacters_all(id self, SEL _c, uint16_t *out) {
+    s_getCharacters(self, _c, out, 0, s_length(self, _c));
 }
 static int s_isEqualToString(id self, SEL _c, id o) { return o && !strcmp(ns_cstr(self), ns_cstr(o)); }
 static int s_isEqual(id self, SEL _c, id o) {
@@ -616,7 +621,8 @@ static const nmethod nsstring_i[] = {
     NM("lossyCString", s_UTF8String), NM("cStringUsingEncoding:", s_cStringUsingEncoding),
     NM("getCString:maxLength:encoding:", s_getCString), NM("length", s_length),
     NM("lengthOfBytesUsingEncoding:", s_lengthOfBytes), NM("cStringLength", s_lengthOfBytes),
-    NM("characterAtIndex:", s_characterAtIndex), NM("getCharacters:range:", s_getCharacters),
+    NM("characterAtIndex:", s_characterAtIndex), NM("getCharacters:", s_getCharacters_all),
+    NM("getCharacters:range:", s_getCharacters),
     NM("isEqualToString:", s_isEqualToString), NM("isEqual:", s_isEqual), NM("hash", s_hash),
     NM("compare:", s_compare), NM("caseInsensitiveCompare:", s_caseInsensitiveCompare),
     NM("intValue", s_intValue), NM("integerValue", s_intValue), NM("longLongValue", s_longLongValue),
@@ -1873,6 +1879,12 @@ static id timer_make(double ti, id target, SEL sel, id ui, int rep) {
     return t;
 }
 static void timer_schedule(ns_timer *t) {
+    extern double options_fps_interval(void);
+    if (t->repeats == 1 && !strcmp(t->sel, "drawView")) {
+        double fi = options_fps_interval();
+        t->interval = fi < 0.001 ? 0.001 : fi;
+        t->next = mono() + t->interval;
+    }
     pthread_mutex_lock(&timer_lock);
     if (ntimers < MAX_TIMERS)
         timers[ntimers++] = objc_retain(t);
@@ -1914,6 +1926,20 @@ id ns_timer_schedule_c(double interval, id target, SEL sel) {
     t->owner = main_thread_id; // CADisplayLink / GLKViewController: siempre en el run loop principal
     timer_schedule(t);
     return t;
+}
+
+void ns_timer_set_draw_interval(double interval) {
+    double ti = interval < 0.001 ? 0.001 : interval;
+    pthread_mutex_lock(&timer_lock);
+    for (int i = 0; i < ntimers; i++) {
+        ns_timer *t = timers[i];
+        if (t->valid && t->repeats == 1 &&
+            (!strcmp(t->sel, "drawView") || !strcmp(t->sel, "_mlGlkTick:") || !strcmp(t->sel, "_mlFire:"))) {
+            t->interval = ti;
+            t->next = mono() + ti;
+        }
+    }
+    pthread_mutex_unlock(&timer_lock);
 }
 
 // performSelector:withObject:afterDelay: = timer de un disparo con argumento

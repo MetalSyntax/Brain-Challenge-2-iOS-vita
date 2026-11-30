@@ -51,7 +51,7 @@ static const CGAffineTransform IDENTITY = {1, 0, 0, 1, 0, 0};
 static objc_class *c_UIApplication, *c_UIView, *c_UIWindow, *c_CALayer, *c_CAEAGLLayer, *c_EAGLContext, *c_UIScreen,
     *c_UIDevice, *c_UIAccelerometer, *c_UIAcceleration, *c_UITouch, *c_UIEvent, *c_UIImage, *c_UIColor, *c_UIFont,
     *c_UIAlertView, *c_UITextField, *c_UIViewController, *c_MPMoviePlayerController, *c_MPMusicPlayerController,
-    *c_UINibDecoder;
+    *c_UINibDecoder, *c_UIImageView, *c_UILabel;
 static id the_app, app_delegate, main_screen, cur_device, accel_obj;
 
 // ================================================================ UIView / CALayer
@@ -89,7 +89,10 @@ static id v_initWithFrame(id self, SEL _c, CGRect f) {
     x->frame = f;
     x->transform = IDENTITY;
     x->alpha = 1;
-    x->user_interaction = 1;
+    x->user_interaction = (c_UILabel && objc_is_kind(self, c_UILabel)) ||
+                          (c_UIImageView && objc_is_kind(self, c_UIImageView))
+                              ? 0
+                              : 1;
     x->subviews = ns_array_new();
     x->layer = v_make_layer(self);
     VX(x->layer)->frame = (CGRect){{0, 0}, f.s};
@@ -1857,10 +1860,10 @@ void uikit_init(void) {
     c_GLKView = objc_define("GLKView", "UIView", 4, glkview_i, NULL);
     c_GLKViewController = objc_define("GLKViewController", "UIViewController", 4, glkvc_i, NULL);
     c_CADisplayLink = objc_define("CADisplayLink", "NSObject", sizeof(display_link), cadl_i, cadl_c);
-    objc_define("UIImageView", "UIView", 4, NULL, NULL);
+    c_UIImageView = objc_define("UIImageView", "UIView", 4, NULL, NULL);
     objc_define("UIControl", "UIView", 4, NULL, NULL);
     objc_define("UIButton", "UIControl", 4, NULL, NULL);
-    objc_define("UILabel", "UIView", 4, NULL, NULL);
+    c_UILabel = objc_define("UILabel", "UIView", 4, NULL, NULL);
     objc_define("UIActivityIndicatorView", "UIView", 4, NULL, NULL);
     objc_define("UINavigationController", "UIViewController", 4, NULL, NULL);
     objc_define("UITabBarController", "UIViewController", 4, NULL, NULL);

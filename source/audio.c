@@ -124,14 +124,23 @@ static int wav_open(audio_file *a, const char *path) {
     return 0;
 }
 
+static int ends_with_wav(const char *s) {
+    size_t l = strlen(s);
+    if (l < 4) return 0;
+    const char *e = s + l - 4;
+    return e[0] == '.' && (e[1] == 'w' || e[1] == 'W') && (e[2] == 'a' || e[2] == 'A') && (e[3] == 'v' || e[3] == 'V');
+}
+
 // AudioFileOpenURL(CFURLRef url, perms, typeHint, AudioFileID *out)
 static int af_OpenURL(id url, int perms, uint32_t hint, audio_file **out) {
     const char *darwin_path(const char *in, char *out, size_t outlen);
     char inb[512], p[512];
     const char *in = darwin_path(ns_cstr((id)MSG0(url, "path")), inb, sizeof(inb)); // X.app/ -> game_app/
-    const char *path = try_ext(in, ".ogg", p, sizeof(p));
+    const char *path = NULL;
     audio_file *a = calloc(1, sizeof(*a));
-    if (path && !ov_fopen(path, &a->vf)) {
+    if (ends_with_wav(in) && !wav_open(a, in)) {
+        path = in;
+    } else if ((path = try_ext(in, ".ogg", p, sizeof(p))) && !ov_fopen(path, &a->vf)) {
         vorbis_info *vi = ov_info(&a->vf, -1);
         a->kind = 1;
         a->channels = vi->channels;
@@ -647,7 +656,8 @@ const import_entry audio_imports[] = {
     F(AudioQueueNewOutput, aq_NewOutput), F(AudioQueueAllocateBuffer, aq_AllocateBuffer),
     F(AudioQueueAllocateBufferWithPacketDescriptions, aq_AllocateBufferPD), F(AudioQueueFreeBuffer, aq_FreeBuffer),
     F(AudioQueueEnqueueBuffer, aq_Enqueue),
-    F(AudioQueueEnqueueBufferWithParameters, aq_Enqueue), // recorte/timestamps ignorados F(AudioQueueStart, aq_Start), F(AudioQueueStop, aq_Stop),
+    F(AudioQueueEnqueueBufferWithParameters, aq_Enqueue), // recorte/timestamps ignorados
+    F(AudioQueueStart, aq_Start), F(AudioQueueStop, aq_Stop),
     F(AudioQueuePause, aq_Pause), F(AudioQueueDispose, aq_Dispose), F(AudioQueueSetParameter, aq_SetParameter),
     F(AudioQueueGetParameter, aq_GetParameter), F(AudioQueueGetProperty, aq_GetProperty),
     F(AudioQueueSetProperty, aq_ok), F(AudioQueueAddPropertyListener, aq_AddListener),

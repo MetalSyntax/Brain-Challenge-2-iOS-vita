@@ -3,7 +3,7 @@
 #define PORT_NAME "Brain Challenge 2"
 #define PORT_SLUG "brainchallenge2"
 #define PORT_EXEC "BrainChallenge2"     // CFBundleExecutable
-#define PORT_ROTATION 1                // Info.plist sin orientación (verificar en consola)
+#define PORT_ROTATION 2                // landscape-left (1 estaba al revés en consola)
 #define PORT_2D 0                      // escenas 3D (avatares Irrlicht/Glitch)
 #define PORT_STRETCH 0
 #define PORT_SYSTEM_VERSION "3.1.3"    // MinimumOSVersion 2.2.1
